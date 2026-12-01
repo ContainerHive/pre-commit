@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Bump the containerhive dependency version and tag the release.
+Bump the pinned ContainerHive release and tag it.
 
 Usage:
     ./scripts/bump-version.py 0.14.0
@@ -10,14 +10,35 @@ Usage:
 import re
 import subprocess
 import sys
+import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = REPO_ROOT / "pyproject.toml"
+WRAPPER = REPO_ROOT / "containerhive_pre_commit" / "__init__.py"
+
+PLATFORMS = ("darwin-amd64", "darwin-arm64", "linux-amd64", "linux-arm64")
+CHECKSUM_URL = "https://github.com/ContainerHive/ContainerHive/releases/download/v{version}/{platform}.tar.zst.sha256"
 
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
-DEP_RE = re.compile(r'"containerhive==([\d.]+)"')
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+PIN_RE = re.compile(r'^VERSION = "([\d.]+)"$', re.MULTILINE)
+SHA256_BLOCK_RE = re.compile(r"^SHA256 = \{\n.*?^\}$", re.MULTILINE | re.DOTALL)
 PROJECT_VERSION_RE = re.compile(r'^(version\s*=\s*)"[\d.]+"', re.MULTILINE)
+
+
+def fetch_checksum(version, platform):
+    url = CHECKSUM_URL.format(version=version, platform=platform)
+    try:
+        with urllib.request.urlopen(url, timeout=30) as resp:
+            checksum = resp.read().decode().split()[0].lower()
+    except Exception as e:
+        print(f"error: could not fetch {url}: {e}")
+        sys.exit(1)
+    if not SHA256_RE.match(checksum):
+        print(f"error: unexpected checksum in {url}: {checksum!r}")
+        sys.exit(1)
+    return checksum
 
 
 def main():
@@ -33,22 +54,30 @@ def main():
         sys.exit(1)
 
     tag = f"v{version}"
-    content = PYPROJECT.read_text()
+    wrapper = WRAPPER.read_text()
 
-    dep_match = DEP_RE.search(content)
-    if not dep_match:
-        print("error: could not find 'containerhive==<version>' in pyproject.toml")
+    pin_match = PIN_RE.search(wrapper)
+    if not pin_match or not SHA256_BLOCK_RE.search(wrapper):
+        print(f"error: could not find the VERSION and SHA256 pins in {WRAPPER.relative_to(REPO_ROOT)}")
         sys.exit(1)
+    old_version = pin_match.group(1)
 
-    old_version = dep_match.group(1)
-    content = content.replace(f'"containerhive=={old_version}"', f'"containerhive=={version}"')
-    content = PROJECT_VERSION_RE.sub(rf'\1"{version}"', content)
+    checksums = {platform: fetch_checksum(version, platform) for platform in PLATFORMS}
+    sha256_block = "SHA256 = {\n" + "".join(f'    "{p}": "{c}",\n' for p, c in checksums.items()) + "}"
 
-    PYPROJECT.write_text(content)
-    print(f"Updated containerhive dependency: {old_version} -> {version}")
+    wrapper = PIN_RE.sub(f'VERSION = "{version}"', wrapper)
+    wrapper = SHA256_BLOCK_RE.sub(lambda _: sha256_block, wrapper)
+    WRAPPER.write_text(wrapper)
+
+    pyproject = PYPROJECT.read_text()
+    PYPROJECT.write_text(PROJECT_VERSION_RE.sub(rf'\1"{version}"', pyproject, count=1))
+
+    print(f"Updated pinned ContainerHive release: {old_version} -> {version}")
+    for platform, checksum in checksums.items():
+        print(f"  {platform}: {checksum}")
     print(f"Updated project version: {old_version} -> {version}")
 
-    subprocess.run(["git", "add", "pyproject.toml"], check=True, cwd=REPO_ROOT)
+    subprocess.run(["git", "add", "pyproject.toml", str(WRAPPER)], check=True, cwd=REPO_ROOT)
     subprocess.run(["git", "add", ".pre-commit-config.yaml"], check=False, cwd=REPO_ROOT)
     subprocess.run(
         ["git", "commit", "-m", f"chore: bump containerhive to {tag}"],
