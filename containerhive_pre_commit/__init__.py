@@ -22,12 +22,12 @@ else:
 
 
 # Updated by scripts/bump-version.py
-VERSION = "2.1.0"
+VERSION = "2.1.1"
 SHA256 = {
-    "darwin-amd64": "1fc0ecf0344577541c63c516afe616a83426fe36f609665b6f00e2c0e1a34c82",
-    "darwin-arm64": "43e1bccdc5c34ca1f4a94ca4bb55afad6316a51d4c447056a189127e36827f41",
-    "linux-amd64": "33542a0191cb5aee2167d91091d5c9787d83f7a51877f020819b48556dd9f531",
-    "linux-arm64": "1cdbf225e4190b779267d56c2a31f73bebd3516547b4d1f9e4c4877866580120",
+    "darwin-amd64": "0d4c7fece47ee00bb40e3bbc0e8295e0b0fcb51f7e65221cfeebc96e35fd497e",
+    "darwin-arm64": "c0284d67274a8c00a2960234e12cc8a71697e62175e1b6c5821bbec2bcd58fff",
+    "linux-amd64": "0eddfb66d11f12657fdc01452167d0879d21fd9d2c35545af6eb24b6317607ea",
+    "linux-arm64": "b0bb22b152c7f731f55270105f966c38ffce18761ed88f927a756e71a7127d2f",
 }
 
 DOWNLOAD_URL = "https://github.com/ContainerHive/ContainerHive/releases/download/v{version}/{platform}.tar.zst"

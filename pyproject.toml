@@ -1,6 +1,6 @@
 [project]
 name = "containerhive-pre-commit"
-version = "2.1.0"
+version = "2.1.1"
 description = "pre-commit hooks for ContainerHive"
 readme = "README.md"
 requires-python = ">=3.12"
